@@ -109,9 +109,10 @@ final class HistoryStore extends SQLiteOpenHelper {
                 new String[]{"_id", "package_name", "app_name", "title", "body", "posted_at"},
                 null, null, null, null, "posted_at DESC", Integer.toString(MAX_HISTORY))) {
             while (cursor.moveToNext()) {
-                result.add(new NotificationEntry(
+                NotificationEntry entry = new NotificationEntry(
                         cursor.getLong(0), cursor.getString(1), cursor.getString(2),
-                        cursor.getString(3), cursor.getString(4), cursor.getLong(5)));
+                        cursor.getString(3), cursor.getString(4), cursor.getLong(5));
+                if (!entry.title.isEmpty() || !entry.body.isEmpty()) result.add(entry);
             }
         }
         return result;

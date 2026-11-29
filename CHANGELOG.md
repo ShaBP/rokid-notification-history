@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.3
+
+- Hide the Rokid “Look up to expand” prompt in new and saved notifications.
+
 ## 1.9.1 — 2026-09-14
 
 - Added an on-glasses self-pairing flow that needs no PC or USB development cable.

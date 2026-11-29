@@ -222,7 +222,8 @@ public final class NotificationAccessibilityService extends AccessibilityService
 
     private static void add(Set<String> result, CharSequence value) {
         if (value == null) return;
-        String clean = value.toString().replace('\n', ' ').replaceAll("\\s+", " ").trim();
+        String clean = NotificationEntry.withoutExpandHint(value.toString())
+                .replace('\n', ' ').replaceAll("\\s+", " ").trim();
         if (clean.matches("(?i)^(?:[0-9]|[12][0-9]|30)\\s*(?:s|sec|secs|second|seconds)?$")) return;
         if (!clean.isEmpty() && clean.length() <= 500) result.add(clean);
     }
