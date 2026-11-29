@@ -60,4 +60,4 @@ jobs:
           gh release create v1.10.3 Notification-History-v1.10.3.apk \
             --target "$GITHUB_SHA" \
             --title "Notification History v1.10.3" \
-            --notes "Hides the Rokid ‘Look up to expand’ prompt in new and saved notifications. Production v1.10.2 upgrades in place. If you are using an earlier diagnostic build, Android requires a one-time uninstall because the signing certificate changed. Uninstalling clears local notification history."
+            --notes "Hides the Rokid ‘Look up to expand’ prompt in new and saved notifications. Production v1.10.2 upgrades in place."
