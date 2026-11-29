@@ -35,8 +35,9 @@ Accessibility access is required because consumer Rokid firmware does not expose
 
 ### 1. Install and enable notification capture
 
-1. Build the APK or download it from the repository's Releases page.
-2. Sideload it onto the Rokid glasses.
+1. Download the signed APK from the [latest GitHub release](https://github.com/ShaBP/rokid-notification-history/releases/latest), or build it from source.
+2. On your phone, open **Hi Rokid → Toolbox** and install the APK wirelessly onto the glasses.
+   Production v1.10.2 can be updated in place. Earlier diagnostic builds require a one-time uninstall because they use a different signing certificate. Uninstalling clears local notification history.
 3. Launch **Notification History**.
 4. Tap the instruction screen. Android's **Accessibility** settings will open.
 5. Carefully navigate the poorly formatted settings screen until **Notification History Capture** is selected, then turn it on.
