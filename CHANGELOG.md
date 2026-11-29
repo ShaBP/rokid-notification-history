@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.4
+
+- Show longer notification previews and open a scrollable view of the captured message.
+- Keep longer text exposed by Rokid's notification interface.
+
 ## 1.10.3
 
 - Hide the Rokid “Look up to expand” prompt in new and saved notifications.

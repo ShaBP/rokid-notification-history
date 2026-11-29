@@ -225,7 +225,7 @@ public final class NotificationAccessibilityService extends AccessibilityService
         String clean = NotificationEntry.withoutExpandHint(value.toString())
                 .replace('\n', ' ').replaceAll("\\s+", " ").trim();
         if (clean.matches("(?i)^(?:[0-9]|[12][0-9]|30)\\s*(?:s|sec|secs|second|seconds)?$")) return;
-        if (!clean.isEmpty() && clean.length() <= 500) result.add(clean);
+        if (!clean.isEmpty()) result.add(clean);
     }
 
     private static String normalizeCountdown(String value) {

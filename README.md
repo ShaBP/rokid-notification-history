@@ -15,7 +15,8 @@ A small, open-source Android application for Rokid AI glasses that captures mirr
 - Supports Rokid notification countdown settings from 5 to 30 seconds
 - Deduplicates repeated countdown updates into one history entry
 - Filters ordinary notifications from sideloaded apps and stale Sprite Launcher content
-- Displays time, sender/group, and up to two lines of message text
+- Displays time, sender/group, and a message preview
+- Tap a highlighted notification to open all the text the glasses provided. Swipe to scroll and use Back to return to the list.
 - Scrollable history of up to 200 notifications
 - Clear-history control
 - **DEBUG** beside CLEAR opens Android device information to enable Developer options, then Developer options on the next visit

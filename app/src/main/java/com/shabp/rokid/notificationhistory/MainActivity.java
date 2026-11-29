@@ -228,4 +228,9 @@ public final class MainActivity extends Activity {
         if (historyView.handleKey(keyCode)) return true;
         return super.onKeyDown(keyCode, event);
     }
+
+    @Override
+    public void onBackPressed() {
+        if (!historyView.closeMessage()) super.onBackPressed();
+    }
 }

@@ -5,6 +5,8 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.text.Layout;
+import android.text.StaticLayout;
 import android.text.TextPaint;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -20,6 +22,7 @@ final class NotificationHistoryView extends View {
     private static final int GREEN = Color.rgb(90, 255, 145);
     private static final int DIM_GREEN = Color.rgb(50, 155, 90);
     private final TextPaint paint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private final TextPaint messagePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final SimpleDateFormat timeFormat = new SimpleDateFormat("HH:mm", Locale.getDefault());
     private List<NotificationEntry> entries = new ArrayList<>();
     private int selected = 0;
@@ -35,6 +38,10 @@ final class NotificationHistoryView extends View {
     private boolean developerSelected;
     private boolean showOnboarding;
     private String captureStatus = "ACCESSIBILITY OFF";
+    private NotificationEntry expandedEntry;
+    private StaticLayout messageLayout;
+    private float messageScroll;
+    private float messageViewportHeight;
 
     NotificationHistoryView(Context context) {
         super(context);
@@ -61,15 +68,20 @@ final class NotificationHistoryView extends View {
     }
 
     boolean handleKey(int keyCode) {
+        if (keyCode == KeyEvent.KEYCODE_BACK && closeMessage()) return true;
         if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER ||
                 keyCode == KeyEvent.KEYCODE_SPACE) {
-            if (developerSelected && openDeveloperSettings != null) {
+            if (closeMessage()) {
+                return true;
+            } else if (developerSelected && openDeveloperSettings != null) {
                 openDeveloperSettings.run();
             } else if (showOnboarding || !listenerEnabled || !accessibilityEnabled) {
                 if (enableAccess != null) enableAccess.run();
             } else if (clearSelected && clearHistory != null) {
                 clearHistory.run();
                 clearSelected = false;
+            } else if (!clearSelected) {
+                openMessage();
             }
             return true;
         }
@@ -81,6 +93,15 @@ final class NotificationHistoryView extends View {
     }
 
     private void move(int delta) {
+        if (expandedEntry != null) {
+            if (messageLayout != null) {
+                float maxScroll = Math.max(0, messageLayout.getHeight() - messageViewportHeight);
+                messageScroll = Math.max(0, Math.min(maxScroll,
+                        messageScroll + delta * messageViewportHeight * 0.8f));
+                invalidate();
+            }
+            return;
+        }
         if (showOnboarding) {
             developerSelected = delta > 0;
             invalidate();
@@ -114,6 +135,28 @@ final class NotificationHistoryView extends View {
         invalidate();
     }
 
+    private void openMessage() {
+        if (entries.isEmpty()) return;
+        expandedEntry = entries.get(selected);
+        messageLayout = null;
+        messageScroll = 0;
+        invalidate();
+    }
+
+    boolean closeMessage() {
+        if (expandedEntry == null) return false;
+        for (int index = 0; index < entries.size(); index++) {
+            if (entries.get(index).id == expandedEntry.id) {
+                selected = index;
+                break;
+            }
+        }
+        expandedEntry = null;
+        messageLayout = null;
+        invalidate();
+        return true;
+    }
+
     @Override
     public boolean onGenericMotionEvent(MotionEvent event) {
         if (event.getAction() == MotionEvent.ACTION_SCROLL) {
@@ -133,6 +176,11 @@ final class NotificationHistoryView extends View {
         }
         if (event.getAction() == MotionEvent.ACTION_UP) {
             float dy = event.getY() - touchStartY;
+            if (expandedEntry != null) {
+                if (Math.abs(dy) > 28) move(dy < 0 ? 1 : -1);
+                else if (event.getY() < getHeight() * 0.14f) closeMessage();
+                return true;
+            }
             if (Math.abs(dy) <= 28 && event.getY() < getHeight() * 0.14f &&
                     touchStartX > getWidth() * 0.78f) {
                 if (openDeveloperSettings != null) openDeveloperSettings.run();
@@ -152,6 +200,8 @@ final class NotificationHistoryView extends View {
                     touchStartX > getWidth() * 0.55f && clearHistory != null) {
                 clearHistory.run();
                 clearSelected = false;
+            } else if (!clearSelected) {
+                openMessage();
             }
             return true;
         }
@@ -166,6 +216,10 @@ final class NotificationHistoryView extends View {
         float margin = Math.max(18f, width * 0.035f);
         boolean portrait = height > width;
 
+        if (expandedEntry != null) {
+            drawMessage(canvas, margin, width, height);
+            return;
+        }
         if (showOnboarding) {
             drawOnboarding(canvas, margin, width, height);
             drawDeveloperControl(canvas, margin, width, height);
@@ -196,7 +250,7 @@ final class NotificationHistoryView extends View {
         String status;
         if (!listenerEnabled) status = "STATUS: NOTIFICATION ACCESS OFF";
         else if (!accessibilityEnabled) status = "STATUS: ACCESSIBILITY OFF";
-        else status = captureStatus;
+        else status = portrait && !entries.isEmpty() ? captureStatus + "  ·  TAP TO READ" : captureStatus;
         if (portrait) {
             canvas.drawText(fit(status, width - margin * 2), margin,
                     margin * 1.55f + paint.getTextSize() * 2f, paint);
@@ -222,7 +276,7 @@ final class NotificationHistoryView extends View {
             return;
         }
 
-        float rowHeight = portrait ? Math.max(78f, Math.min(width, height) * 0.17f) :
+        float rowHeight = portrait ? Math.max(100f, width * 0.22f) :
                 Math.max(72f, (height - top - margin) / 3f);
         int visibleRows = Math.max(1, (int) ((height - top - margin) / rowHeight));
         int first = Math.max(0, Math.min(selected - visibleRows / 2, entries.size() - visibleRows));
@@ -234,6 +288,49 @@ final class NotificationHistoryView extends View {
                 drawEntry(canvas, entries.get(first + row), first + row, margin,
                         top + row * rowHeight, width - margin * 2, rowHeight);
             }
+        }
+    }
+
+    private void drawMessage(Canvas canvas, float margin, float width, float height) {
+        float unit = Math.min(width, height);
+        float headerSize = Math.max(15f, unit * 0.038f);
+        float headerBaseline = margin + headerSize;
+        paint.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        paint.setTextSize(headerSize);
+        paint.setColor(GREEN);
+        String back = "BACK";
+        float backX = width - margin - paint.measureText(back);
+        String heading = timeFormat.format(new Date(expandedEntry.postedAt)) + "  Notification";
+        canvas.drawText(fit(heading, backX - margin * 2), margin, headerBaseline, paint);
+        canvas.drawText(back, backX, headerBaseline, paint);
+
+        float top = headerBaseline + margin;
+        float bottom = height - margin - headerSize;
+        messageViewportHeight = Math.max(1f, bottom - top);
+        int textWidth = Math.max(1, (int) (width - margin * 2));
+        if (messageLayout == null || messageLayout.getWidth() != textWidth) {
+            String title = expandedEntry.title;
+            String body = expandedEntry.body;
+            String text = title.isEmpty() || body.isEmpty() ? title + body : title + "\n\n" + body;
+            messagePaint.setTextSize(Math.max(14f, unit * 0.035f));
+            messagePaint.setColor(GREEN);
+            messageLayout = StaticLayout.Builder.obtain(text, 0, text.length(), messagePaint, textWidth)
+                    .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                    .setLineSpacing(0, 1.18f)
+                    .build();
+        }
+        float maxScroll = Math.max(0, messageLayout.getHeight() - messageViewportHeight);
+        messageScroll = Math.min(messageScroll, maxScroll);
+        canvas.save();
+        canvas.clipRect(margin, top, width - margin, bottom);
+        canvas.translate(margin, top - messageScroll);
+        messageLayout.draw(canvas);
+        canvas.restore();
+
+        if (maxScroll > 0) {
+            String hint = messageScroll >= maxScroll ? "SWIPE DOWN" :
+                    messageScroll == 0 ? "SWIPE UP FOR MORE" : "SWIPE TO SCROLL";
+            drawSmallLine(canvas, hint, margin, height - margin * 0.55f, GREEN);
         }
     }
 
@@ -343,18 +440,23 @@ final class NotificationHistoryView extends View {
         float baseline = top + pad + paint.getTextSize();
         canvas.drawText(fit(heading, width - pad * 2), left + pad, baseline, paint);
 
-        String title = senderAndContext(entry.title.isEmpty() ? entry.body : entry.title);
-        paint.setTextSize(Math.max(13f, getWidth() * 0.029f));
-        baseline += paint.getTextSize() + Math.max(2f, pad * 0.25f);
-        canvas.drawText(fit(title, width - pad * 2), left + pad, baseline, paint);
+        boolean hasTitleAndBody = !entry.title.isEmpty() && !entry.body.isEmpty();
+        if (hasTitleAndBody) {
+            paint.setTextSize(Math.max(13f, getWidth() * 0.029f));
+            baseline += paint.getTextSize() + Math.max(2f, pad * 0.25f);
+            canvas.drawText(fit(senderAndContext(entry.title), width - pad * 2),
+                    left + pad, baseline, paint);
+        }
 
         paint.setTypeface(android.graphics.Typeface.DEFAULT);
         paint.setTextSize(Math.max(12f, getWidth() * 0.026f));
         paint.setColor(chosen ? GREEN : DIM_GREEN);
-        String body = entry.title.isEmpty() ? "" : entry.body;
+        String body = entry.body.isEmpty() ? entry.title : entry.body;
         baseline += paint.getTextSize() + Math.max(3f, pad * 0.35f);
+        float lineHeight = paint.getTextSize() * 1.18f;
+        int linesThatFit = 1 + (int) ((top + height - pad - baseline) / lineHeight);
         drawWrappedLimited(canvas, body, left + pad, baseline, width - pad * 2,
-                paint.getTextSize() * 1.18f, 2);
+                lineHeight, Math.min(3, linesThatFit));
     }
 
     private void drawEntry(Canvas canvas, NotificationEntry entry, int index, float left, float top,
